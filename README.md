@@ -127,10 +127,4 @@ Everything is in `FIREWALL.ASM`, divided into four parts:
 - Data is kept in memory only and is lost when the program exits.
 - Supports IPv4 only.
 
-## Team
 
-| Member | Responsibility |
-|---|---|
-| Member 1 | Rule management, duplicate and conflict detection |
-| Member 2 | Traffic simulation, validation and filtering |
-| Member 3 | Port-scan detection, log search and statistics |
