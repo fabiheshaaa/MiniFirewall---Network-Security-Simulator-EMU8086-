@@ -27,9 +27,8 @@ nAct       db 0
 skipIdx    dw 0FFFFh             ; rule ignored by checkRule (edit)
 formEdit   db 0                  ; 0 = adding, 1 = editing
 
-; ---------------------------------------------------------------------
 ;  TRAFFIC LOG : parallel arrays, up to 50 records
-; ---------------------------------------------------------------------
+
 trCnt      dw 0
 trSrc      db 200 dup(0)         ; source IP, 4 octets per record
 trDst      db 200 dup(0)         ; destination IP, 4 octets per record
@@ -334,7 +333,8 @@ mainExit:
     int 21h
 main endp
 
-; ---------------------------------------------------------------- screen
+;  screen
+
 clrScr proc                      ; clear screen, cursor to top left
     push ax
     mov ax,0003h
@@ -468,7 +468,11 @@ paOut:
     ret
 putAct endp
 
-; ------------------------------------------------------------- keyboard
+
+
+;                   keyboard
+
+
 readKey proc                     ; AL = one key, echoed
     mov ah,1
     int 21h
@@ -652,6 +656,7 @@ parseNum endp
 
 ; parseIP: turn "a.b.c.d" at SI into 4 octets at DI (32-bit address)
 ;   CF = 1 if invalid; DI's old contents are then left untouched
+
 parseIP proc
     push ax
     push bx
@@ -1194,6 +1199,7 @@ overlap endp
 ;             2 conflict  (same traffic, opposite action)
 ;             3 overlap   (some shared traffic, opposite action)
 ;        SI = the stored rule concerned when AL is not 0
+
 checkRule proc
     push bx
 ; pass 1: identical conditions
@@ -1976,6 +1982,7 @@ stPro:
 showTraffic endp
 
 ; matchRec: ZF = 1 if record SI satisfies the current search
+
 matchRec proc
     push ax
     push cx
@@ -2179,7 +2186,9 @@ stGo:
     call puts
     mov ax,trCnt
     call putNum
+    
 ; --- decisions
+
     lea dx,sAllowed
     call puts
     lea bx,trDec
@@ -2192,7 +2201,9 @@ stGo:
     call countVal
     call putNum
     call putPct
+    
 ; --- protocols
+
     lea bx,trPro
     lea dx,sTcp
     call puts
@@ -2209,7 +2220,9 @@ stGo:
     mov al,3
     call countVal
     call putNum
+    
 ; --- records per source, stored at the source's first record
+
     mov scanners,0
     mov si,0
 stSrc:
@@ -2295,7 +2308,9 @@ tsSkip:
     call putNum
     lea dx,sHits
     call puts
+    
 ; --- how many of them were blocked?
+
     mov cx,0
     mov di,si
 tsBlk:
