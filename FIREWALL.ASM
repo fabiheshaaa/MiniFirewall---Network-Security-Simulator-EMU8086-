@@ -1,36 +1,13 @@
-; =====================================================================
-;  MiniFirewall - Network Security Simulator            (EMU8086, .EXE)
-; =====================================================================
-;  A rule-based firewall SIMULATOR. It never touches a real network.
-;
-;  PART A  Main menu and shared input/output procedures (everyone)
-;  PART B  Member 1 : rule management, duplicate/conflict detection
-;  PART C  Member 2 : traffic simulation, validation, filtering
-;  PART D  Member 3 : port-scan detection, log search, statistics
-;
-;  CODES USED EVERYWHERE
-;    protocol : 0 = ANY (rules only)  1 = TCP  2 = UDP  3 = ICMP
-;    action   : 1 = ALLOW             2 = BLOCK
-;    "any" flags : 1 = the field matches everything, 0 = use the value
-;
-;  FILTERING POLICY
-;    Rules are tested from rule 1 downwards. The FIRST match decides.
-;    If no rule matches, the traffic is BLOCKED (default deny).
-;
-;  ERROR CONVENTION
-;    Procedures report success with CF = 0 and failure with CF = 1.
-; =====================================================================
 
 .model small
 .stack 512
-
 .data
-; ---------------------------------------------------------------------
+
 ;  RULE DATABASE : parallel arrays, up to 20 rules
 ;  Rule number i (0-based) uses element i of every array.
-; ---------------------------------------------------------------------
+
 ruleCnt    dw 0
-ruleIP     db 80 dup(0)          ; 4 octets per rule (32-bit address)
+ruleIP     db 80 dup(0); 4 octets per rule (32-bit address)
 ruleAnyIP  db 20 dup(0)          ; 1 = any source IP
 rulePort   dw 20 dup(0)          ; destination port
 ruleAnyPt  db 20 dup(0)          ; 1 = any port (always 1 for ICMP)
@@ -39,6 +16,7 @@ ruleAct    db 20 dup(0)
 
 ; The rule being typed, edited or moved. KEEP THIS ORDER: the demo
 ; loader copies 10 bytes straight into this block.
+
 nIP        db 4 dup(0)
 nAnyIP     db 0
 nPort      dw 0
@@ -62,6 +40,7 @@ trDec      db 50 dup(0)          ; decision (1 allow, 2 block)
 
 ; The record being typed or filtered. KEEP THIS ORDER: the demo
 ; loader copies 13 bytes straight into this block.
+
 cSrc       db 4 dup(0)
 cDst       db 4 dup(0)
 cSPort     dw 0
@@ -70,32 +49,29 @@ cPro       db 0
 cDec       db 0
 cRule      dw 0                  ; matching rule number, 0 = default
 
-; ---------------------------------------------------------------------
-;  ANALYSIS WORK AREA
-; ---------------------------------------------------------------------
+;  ANALYSIS
+
 threshold  dw 5                  ; distinct ports that mean "scan"
 scPorts    dw 50 dup(0)          ; distinct ports found by countPorts
 scCnt      dw 0
 srcHits    dw 50 dup(0)          ; records per source (statistics)
 scanners   dw 0
-schMode    db 0                  ; search: 1 IP 2 port 3 proto 4 dec 5 all
+schMode    db 0; search: 1 IP 2 port 3 proto 4 dec 5 all
 schIP      db 4 dup(0)
 schPort    dw 0
 schVal     db 0
 found      dw 0
 
-; ---------------------------------------------------------------------
-;  INPUT WORK AREA
-; ---------------------------------------------------------------------
+;  INPUT 
+
 inBuf      db 20,0,22 dup(0)     ; DOS buffered input (function 0Ah)
 ipTmp      db 4 dup(0)
 allowAny   db 0                  ; 1 = "*" is accepted as "any"
-askPtr     dw 0                  ; prompt to repeat after bad input
-rowCnt     dw 0                  ; rows shown since the last pause
+askPtr     dw 0; prompt to repeat after bad input
+rowCnt     dw 0; rows shown since the last pause
 
-; ---------------------------------------------------------------------
 ;  TEXT
-; ---------------------------------------------------------------------
+
 sCRLF      db 13,10,'$'
 sMenu      db '==================================================',13,10
            db '    MiniFirewall - Network Security Simulator',13,10
@@ -115,7 +91,7 @@ sChoice    db 13,10,'  Choice: $'
 sBadKey    db 13,10,'  Invalid choice.',13,10,'$'
 sPause     db 13,10,'Press any key to continue...$'
 sMore      db '-- press any key for more --$'
-sBye       db 13,10,'Goodbye.',13,10,'$'
+sBye       db 13,10,' Goodbye.',13,10,'$'
 sYN        db ' (Y/N): $'
 
 sRMenu     db '--- FIREWALL RULES ---',13,10
@@ -127,12 +103,12 @@ sRMenu     db '--- FIREWALL RULES ---',13,10
 sAddHelp   db 13,10,'ADD RULE  (* = any, Enter alone = cancel)',13,10,'$'
 sEditHelp  db 13,10,'EDIT RULE  (* = any, Enter alone = keep old value)'
            db 13,10,'$'
-sAskSrc    db 'Source IP            : $'
-sAskDst    db 'Destination IP       : $'
-sAskSP     db 'Source port          : $'
-sAskDP     db 'Destination port     : $'
+sAskSrc    db 'Source IP: $'
+sAskDst    db 'Destination IP: $'
+sAskSP     db 'Source port: $'
+sAskDP     db 'Destination port: $'
 sAskPro    db 'Protocol TCP/UDP/ICMP: $'
-sAskAct    db 'Action ALLOW/BLOCK   : $'
+sAskAct    db 'Action ALLOW/BLOCK: $'
 sAskNo     db 'Rule number (Enter = cancel): $'
 sIcmpNote  db 'ICMP has no ports, port step skipped.',13,10,'$'
 eIP        db '  ! Invalid IPv4. Need 4 octets 0-255, e.g. 10.0.0.5'
@@ -225,10 +201,9 @@ kIcmp      db 'ICMP',0
 kAllow     db 'ALLOW',0
 kBlock     db 'BLOCK',0
 
-; ---------------------------------------------------------------------
 ;  DEMO DATA (same byte order as the nIP... and cSrc... blocks)
-; ---------------------------------------------------------------------
 ; rule 1: 192.168.1.100 any  any -> BLOCK
+
 demoRules  db 192,168,1,100,0
            dw 0
            db 1,0,2
@@ -288,9 +263,9 @@ demoTraf   db 192,168,1,10,10,0,0,5
            db 1
 
 .code
-; #####################################################################
+
 ;  PART A - MAIN MENU AND SHARED PROCEDURES
-; #####################################################################
+
 main proc
     mov ax,@data
     mov ds,ax
@@ -312,7 +287,7 @@ mainLoop:
     cmp al,'1'
     jne mnu2
     call ruleMenu
-    jmp mainLoop                 ; rule menu does its own pausing
+    jmp mainLoop                ; rule menu does its own pausing
 mnu2:
     cmp al,'2'
     jne mnu3
@@ -722,11 +697,11 @@ ipBad:
     ret
 parseIP endp
 
-; ---------------------------------------------------------------------
+
 ;  VALIDATED QUESTIONS. Each repeats until the answer is acceptable.
 ;   In : DX = prompt, allowAny = 1 if "*" is accepted
 ;   Out: BL = 0 value entered, 1 blank line, 2 "*" typed
-; ---------------------------------------------------------------------
+
 isStar proc                      ; ZF = 1 if "*" typed and allowed
     cmp allowAny,1
     jne stOut
@@ -851,9 +826,8 @@ acOut:
     ret
 askAct endp
 
-; #####################################################################
 ;  PART B - MEMBER 1 : RULE MANAGEMENT AND CONFLICT DETECTION
-; #####################################################################
+
 ruleMenu proc
 rmLoop:
     call clrScr
@@ -1432,12 +1406,12 @@ dlCancel:
     ret
 delRule endp
 
-; #####################################################################
 ;  PART C - MEMBER 2 : TRAFFIC SIMULATION AND FILTERING
-; #####################################################################
+
 
 ; filter: decide the record in the c... variables.
 ;   Out: cDec = 1 allow / 2 block, cRule = rule number (0 = default)
+
 filter proc
     push ax
     push bx
@@ -1448,7 +1422,9 @@ filter proc
 flNext:
     cmp bx,ruleCnt
     jae flDefault
+    
 ; --- source IP
+
     cmp ruleAnyIP[bx],1
     je flPro
     mov si,bx
@@ -1459,14 +1435,18 @@ flNext:
     mov cx,4
     repe cmpsb
     jne flFail
+    
 ; --- protocol
+
 flPro:
     mov al,rulePro[bx]
     cmp al,0
     je flPort
     cmp al,cPro
     jne flFail
+    
 ; --- destination port
+
 flPort:
     cmp ruleAnyPt[bx],1
     je flMatch
@@ -1499,6 +1479,7 @@ flOut:
 filter endp
 
 ; storeTraffic: append the c... record to the log (caller checks space)
+
 storeTraffic proc
     push ax
     push bx
@@ -1536,6 +1517,7 @@ storeTraffic proc
 storeTraffic endp
 
 ; showDecision: print "ALLOW by rule n" or the default-deny text
+
 showDecision proc
     push ax
     push dx
@@ -1640,6 +1622,7 @@ atOut:
 addTraffic endp
 
 ; loadTraffic: copy the fields the filter needs from record SI to c...
+
 loadTraffic proc
     push ax
     push cx
@@ -1711,6 +1694,7 @@ rtOut:
 refilter endp
 
 ; loadDemo: replace everything with the built-in rules and traffic
+
 loadDemo proc
     lea dx,sAskDemo
     call askYN
@@ -1749,11 +1733,9 @@ ldTraf:
     ret
 loadDemo endp
 
-; #####################################################################
 ;  PART D - MEMBER 3 : SCANS, LOG SEARCH AND STATISTICS
-; #####################################################################
-
 ; sameSrc: ZF = 1 if records SI and DI have the same source IP
+
 sameSrc proc
     push cx
     push si
@@ -2270,6 +2252,7 @@ statReport endp
 
 ; topSource: print the source with the most records in srcHits, then
 ; clear its count so that the next call finds the next one
+
 topSource proc
     push ax
     push bx
